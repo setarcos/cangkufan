@@ -14,17 +14,19 @@ GTK+-2.0 or newer.
 
 Installation
 ------------
-Just 'make' then './cangkufan' to run.
+Just `make` then `./cangkufan` to run.
 
 Keyboard control
 --------
-Left:		Left arrow key.
-Right:		Right arrow key
-Up:			Up arrow key
-Down:		Down arrow key
-Undo move:	BackSpace
-Next level:	PageDown
-Prev level: PageUp
+Action     | Key
+---------- | --------------------
+Left       | <kbd>←</kbd>
+Right      | <kbd>→</kbd>
+Up         | <kbd>↑</kbd>
+Down       | <kbd>↓</kbd>
+Undo move  | <kbd>BackSpace</kbd>
+Next level | <kbd>PageDown</kbd>
+Prev level | <kbd>PageUp</kbd>
 
 Mouse control
 ----------
@@ -32,10 +34,10 @@ Click on an empty area to push the selected box or move the avatar there.
 
 Current features
 ----------------
-* Automatically save(load) current game to(from) $HOME/.sokoban/
+* Automatically save(load) current game to(from) `$HOME/.sokoban/`
 * Unlimited undo
-* Move history can also be saved to $HOME/.sokoban/default
-* A high score list for best move and best push are saved in $HOME/.sokoban/high_scroe
+* Move history can also be saved to `$HOME/.sokoban/default`
+* A high score list for best move and best push are saved in `$HOME/.sokoban/high_scroe`
 * Can playback any solved level
 * Use mouse to move the avatar
 * Use mouse to push the box
