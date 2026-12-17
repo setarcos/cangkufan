@@ -60,6 +60,7 @@ extern int char_x, char_y;
 extern int steps, pushes, boxes_left;
 
 extern int level_no;
+extern int loaded_level;
 
 extern gboolean auto_move; /* Unset this to cancel playback or mouse_move. */
 extern int auto_steps;
@@ -74,11 +75,13 @@ extern int box_x, box_y;
 
 void invalidate_xy (int, int);
 void refresh_status (void);
+void refresh_level_actions (void);
 void repaint_all (void);
 void goodbye (void);
 void about (void);
 
 int is_wall (int x, int y);
+gboolean level_exists (int number);
 int load_level (char* levelname);
 int level_change (int number);
 void save_steps (void);

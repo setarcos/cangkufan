@@ -49,6 +49,9 @@ struct level_info level_result[MAX_LEVEL];
 
 int box_x, box_y;
 
+/* Level whose board is currently shown, 0 if none */
+int loaded_level;
+
 GtkWidget *draw_area;
 GtkWidget *label_bar;
 GdkTexture *textures[PIXMAP_COUNT];
@@ -60,6 +63,9 @@ static char* pxm_name[PIXMAP_COUNT] = {DATADIR"/images/space32.xpm",
 	DATADIR"/images/box32.xpm", DATADIR"/images/box_32.xpm",
 	DATADIR"/images/worker32.xpm", DATADIR"/images/worker_32.xpm",
 	DATADIR"/images/sel32.xpm", DATADIR"/images/sel_32.xpm"};
+
+static GSimpleAction *next_level_action;
+static GSimpleAction *prior_level_action;
 
 /* menu actions and their handlers */
 static const struct {
@@ -143,7 +149,19 @@ static GActionGroup *build_actions(void)
 		g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
 		g_object_unref(action);
 	}
+	next_level_action = G_SIMPLE_ACTION(
+		g_action_map_lookup_action(G_ACTION_MAP(group), "next-level"));
+	prior_level_action = G_SIMPLE_ACTION(
+		g_action_map_lookup_action(G_ACTION_MAP(group), "prior-level"));
 	return G_ACTION_GROUP(group);
+}
+
+void refresh_level_actions (void)
+{
+	if (next_level_action)
+		g_simple_action_set_enabled(next_level_action, level_exists(level_no + 1));
+	if (prior_level_action)
+		g_simple_action_set_enabled(prior_level_action, level_exists(level_no - 1));
 }
 
 static GtkEventController *build_shortcuts(void)
@@ -419,6 +437,12 @@ static void button_press (GtkGestureClick *gesture, int n_press,
 void refresh_status (void)
 {
 	gchar *buff;
+
+	if (loaded_level != level_no)
+	{
+		gtk_label_set_label (GTK_LABEL (label_bar), "No level loaded");
+		return;
+	}
 
 	buff = g_strdup_printf ("%s   Best steps: %d, Best pushes: %d,\
 	Level: %d, Steps: %d, Pushes: %d",

@@ -27,12 +27,17 @@
 
 #include "sokoban.h"
 
-int is_wall (int x, int y)
+static int wall_at (tboard b, int x, int y)
 {
 	if ((x < 0) || (x >= W_BOARD)) return 1;
 	if ((y < 0) || (y >= H_BOARD)) return 1;
-	if (board[x][y] % PIXMAP_COUNT == SOKO_WALL) return 1;
+	if (b[x][y] % PIXMAP_COUNT == SOKO_WALL) return 1;
 	return 0;
+}
+
+int is_wall (int x, int y)
+{
+	return wall_at (board, x, y);
 }
 
 void restart (void)
@@ -53,17 +58,18 @@ void prior_level (void)
 int load_level (char* levelname)
 {
 	FILE *fp;
+	tboard tmp_board;
 	char buf[1024];
 	char tmp;
 	int i, j, k, width, height;
 
 
-	for (i = 0; i < W_BOARD; i++)
-		for (j = 0; j < H_BOARD; j++)
-			board[i][j] = SOKO_WALL;	/* Initial value */
-
 	fp = fopen (levelname, "r");
 	if (fp == NULL) return -1;
+
+	for (i = 0; i < W_BOARD; i++)
+		for (j = 0; j < H_BOARD; j++)
+			tmp_board[i][j] = SOKO_WALL;	/* Initial value */
 
 	height = 0;
 	while (fgets(buf, 1024, fp) != NULL)
@@ -82,7 +88,7 @@ int load_level (char* levelname)
 			}
 		}
 
-		if (width > W_BOARD) return -1; /* Invalid level file */
+		if (width > W_BOARD) { fclose(fp); return -1; } /* Invalid level file */
 
 		for (i = 0; i < width; i++)
 		{
@@ -110,9 +116,10 @@ int load_level (char* levelname)
 					tmp = SOKO_WORKER2;
 					break;
 				default:
+					fclose(fp);
 					return -2;  /* Invalid level file */
 			}
-		board [(W_BOARD - width) / 2 + i][height] = tmp; /* Adjust the horizontal position */
+		tmp_board [(W_BOARD - width) / 2 + i][height] = tmp; /* Adjust the horizontal position */
 		}
 		height++;
 	}
@@ -123,44 +130,60 @@ int load_level (char* levelname)
 	for (i = H_BOARD - k; i >= 0; i--)
 		for (j = 0; j < W_BOARD; j ++)
 		{
-			if ((i - k) >= 0) board[j][i] = board[j][i - k];
-			else board[j][i] = SOKO_WALL;
+			if ((i - k) >= 0) tmp_board[j][i] = tmp_board[j][i - k];
+			else tmp_board[j][i] = SOKO_WALL;
 		}
 
 	/* Remove outer wall */
 	for (i = 0; i < W_BOARD; i++)
 		for (j = 0; j < H_BOARD; j++)
-			if ((is_wall(i-1, j-1)) &&
-					(is_wall(i, j-1)) &&
-					(is_wall(i+1, j-1)) &&
-					(is_wall(i-1, j)) &&
-					(is_wall(i+1, j)) &&
-					(is_wall(i-1, j+1)) &&
-					(is_wall(i, j+1)) &&
-					(is_wall(i+1, j+1)))
-				board[i][j] = board[i][j] + PIXMAP_COUNT;
+			if ((wall_at(tmp_board, i-1, j-1)) &&
+					(wall_at(tmp_board, i, j-1)) &&
+					(wall_at(tmp_board, i+1, j-1)) &&
+					(wall_at(tmp_board, i-1, j)) &&
+					(wall_at(tmp_board, i+1, j)) &&
+					(wall_at(tmp_board, i-1, j+1)) &&
+					(wall_at(tmp_board, i, j+1)) &&
+					(wall_at(tmp_board, i+1, j+1)))
+				tmp_board[i][j] = tmp_board[i][j] + PIXMAP_COUNT;
 
 	boxes_left = 0;
 	for (i = 0; i < W_BOARD; i++)
 		for (j = 0; j < H_BOARD; j++)
 		{
-			if (board[i][j] > PIXMAP_COUNT) board[i][j] = SOKO_OUTER;
+			if (tmp_board[i][j] > PIXMAP_COUNT) tmp_board[i][j] = SOKO_OUTER;
 
 			/* Get the number of boxes left */
-			if (board[i][j] == SOKO_BOX) boxes_left++;
+			if (tmp_board[i][j] == SOKO_BOX) boxes_left++;
 
 			/* Get the character position */
-			if ((board[i][j] == SOKO_WORKER) || (board[i][j] == SOKO_WORKER2))
+			if ((tmp_board[i][j] == SOKO_WORKER) || (tmp_board[i][j] == SOKO_WORKER2))
 			{
 				char_x = i;
 				char_y = j;
 			}
 		}
+
+	/* Commit the new board */
+	memcpy (board, tmp_board, sizeof (board));
+
 	/* Initial the start values */
 	steps = 0;
 	pushes = 0;
 	game_state = GM_NORMAL;
 	return 0;
+}
+
+gboolean level_exists (int number)
+{
+	gchar *filename;
+	gboolean exists;
+
+	if ((number < 1) || (number > MAX_LEVEL)) return FALSE;
+	filename = g_strdup_printf ( DATADIR "/levels/%i.xsb", number);
+	exists = (access (filename, R_OK) == 0);
+	g_free (filename);
+	return exists;
 }
 
 int level_change (int number)
@@ -176,19 +199,24 @@ int level_change (int number)
 	}
 
 	if ((number > MAX_LEVEL) || (number < 1)) return -1;
-	level_no = number;
 
-	filename = g_strdup_printf ( DATADIR "/levels/%i.xsb", level_no);
+	filename = g_strdup_printf ( DATADIR "/levels/%i.xsb", number);
 	tmp = load_level(filename);
 	if (tmp)
 	{
 		fprintf (stderr, "Cannot load level %s\n", filename);
 		g_free (filename);
+		/* Keep the current board and status bar consistent */
+		refresh_status ();
+		refresh_level_actions ();
 		return tmp; /* Level file missing or corrupted */
 	}
+	level_no = number;
+	loaded_level = number;
 
 	repaint_all ();
 	refresh_status ();
+	refresh_level_actions ();
 	g_free (filename);
 	return 0;
 }
@@ -214,7 +242,17 @@ void load_steps (void)
 		fp = fopen (filename, "r");
 		if (fscanf (fp, "%d", &level_no) != 1)
 			level_no = 1;
-		level_change (level_no);
+		if (level_change (level_no))
+		{
+			/* The saved level has been removed: fall back to the first
+			 * level that still exists, if any. */
+			for (i = 1; i <= MAX_LEVEL; i++)
+				if (level_exists (i))
+				{
+					level_change (i);
+					break;
+				}
+		}
 
 		if (fscanf (fp, "%s", steps_his) == 1) /* Possible overflow */
 		{
