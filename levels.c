@@ -180,7 +180,12 @@ int level_change (int number)
 
 	filename = g_strdup_printf ( DATADIR "/levels/%i.xsb", level_no);
 	tmp = load_level(filename);
-	if (tmp) return tmp; /* Level file corrupted */
+	if (tmp)
+	{
+		fprintf (stderr, "Cannot load level %s\n", filename);
+		g_free (filename);
+		return tmp; /* Level file missing or corrupted */
+	}
 
 	repaint_all ();
 	refresh_status ();

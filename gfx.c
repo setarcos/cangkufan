@@ -383,7 +383,7 @@ int main( int   argc,
 
 	window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
 
-	gtk_window_set_title (GTK_WINDOW (window), "仓库番");
+	gtk_window_set_title (GTK_WINDOW (window), "推箱子");
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 
 	g_signal_connect (G_OBJECT (window), "delete_event",

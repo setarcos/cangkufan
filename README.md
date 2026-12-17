@@ -16,6 +16,20 @@ Installation
 ------------
 Just 'make' then './cangkufan' to run.
 
+Levels
+------------
+No levels are bundled with Cangkufan. Put your own level files in
+the levels/ directory, named 1.xsb to 50.xsb. The file format is
+described in levels/xsb.format and shown in the example below:
+
+	#######
+	#     #
+	#@$  .#
+	#######
+
+Sokoban and its associated marks are trademarks of Falcon Co., Ltd.
+This project is not affiliated with or endorsed by Falcon Co., Ltd.
+
 Keyboard control
 --------
 Left:		Left arrow key.
@@ -46,7 +60,15 @@ Future features
 * Better art work
 * Automatic solver
 
+License
+----------
+Cangkufan is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation; either version 2 of the License, or (at your
+option) any later version. See COPYING for details.
+
 Copyrights
 ----------
-* Sokoban Copyright (c) 1982 Thinking Rabbit Inc. Japan
-* Author of Level 1-50 are Hiroyuki Imabayashi.
+* Copyright (C) 2003 Pluto Yang
+* Sokoban was created by Hiroyuki Imabayashi; Sokoban Copyright (c) 1982
+  Thinking Rabbit Inc. Japan.
