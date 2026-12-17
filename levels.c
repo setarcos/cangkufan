@@ -1,8 +1,8 @@
 /*
  * level.c : level management.
- * 
+ *
  * Copyright (C) 2003 Pluto Yang <yangyj.ee@gmail.com>
- * 
+ *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; either version 2 of the License, or
@@ -61,7 +61,7 @@ int load_level (char* levelname)
 	for (i = 0; i < W_BOARD; i++)
 		for (j = 0; j < H_BOARD; j++)
 			board[i][j] = SOKO_WALL;	/* Initial value */
-	
+
 	fp = fopen (levelname, "r");
 	if (fp == NULL) return -1;
 
@@ -69,7 +69,7 @@ int load_level (char* levelname)
 	while (fgets(buf, 1024, fp) != NULL)
 	{
 		if (buf[0] != '#') continue;  /* Ignore comment line */
-		
+
 		width = strlen(buf);
 
 		/* Fixe end of line */
@@ -81,9 +81,9 @@ int load_level (char* levelname)
 				width--;
 			}
 		}
-		
+
 		if (width > W_BOARD) return -1; /* Invalid level file */
-		
+
 		for (i = 0; i < width; i++)
 		{
 			switch (buf[i])
@@ -139,7 +139,7 @@ int load_level (char* levelname)
 					(is_wall(i, j+1)) &&
 					(is_wall(i+1, j+1)))
 				board[i][j] = board[i][j] + PIXMAP_COUNT;
-	
+
 	boxes_left = 0;
 	for (i = 0; i < W_BOARD; i++)
 		for (j = 0; j < H_BOARD; j++)
@@ -168,16 +168,16 @@ int level_change (int number)
 	int tmp;
 	gchar *filename;
 
-    if (game_state == GM_BOX_SEL) /* Box moves */
-    {
-        game_state = GM_NORMAL;
-        board[box_x][box_y] -= (SOKO_SEL - SOKO_BOX);
-        invalidate_xy(box_x, box_y);
+	if (game_state == GM_BOX_SEL) /* Box moves */
+	{
+		game_state = GM_NORMAL;
+		board[box_x][box_y] -= (SOKO_SEL - SOKO_BOX);
+		invalidate_xy(box_x, box_y);
 	}
-	
+
 	if ((number > MAX_LEVEL) || (number < 1)) return -1;
 	level_no = number;
-	
+
 	filename = g_strdup_printf ( DATADIR "/levels/%i.xsb", level_no);
 	tmp = load_level(filename);
 	if (tmp) return tmp; /* Level file corrupted */
@@ -210,7 +210,7 @@ void load_steps (void)
 		if (fscanf (fp, "%d", &level_no) != 1)
 			level_no = 1;
 		level_change (level_no);
-		
+
 		if (fscanf (fp, "%s", steps_his) == 1) /* Possible overflow */
 		{
 			for (i = 0; i < strlen(steps_his); i++)
@@ -251,7 +251,7 @@ void save_steps (void)
 	filename = g_strdup_printf ("%s/.sokoban/default", getenv("HOME"));
 
 	steps_his[steps] = 0; /* Terminate this string */
-	
+
 	if ((fp = fopen (filename, "w")) != NULL)
 		fprintf (fp, "%d\n%s", level_no, steps_his);
 	fclose (fp);
@@ -286,7 +286,7 @@ void replay_best (int best)
 	FILE *fp;
 
 	level_change (level_no);
-    if (best == BEST_MOVE)
+	if (best == BEST_MOVE)
 		filename = g_strdup_printf ("%s/.sokoban/%d.move", getenv("HOME"), level_no);
 	if (best == BEST_PUSH)
 		filename = g_strdup_printf ("%s/.sokoban/%d.push", getenv("HOME"), level_no);
@@ -323,10 +323,10 @@ void cancel_replay (void)
 int main(void)
 {
 	int i, j;
-	
+
 	i = load_level("levels/1.xsb");
 
-	if (i) 
+	if (i)
 	{
 		printf (":(, %d\n", i);
 		return -1;

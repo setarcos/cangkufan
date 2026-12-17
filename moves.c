@@ -1,8 +1,8 @@
 /*
- * moves.c : move and undo functions. 
- * 
+ * moves.c : move and undo functions.
+ *
  * Copyright (C) 2003 Pluto Yang <yangyj.ee@gmail.com>
- * 
+ *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; either version 2 of the License, or
@@ -53,9 +53,9 @@ void replay(char *moves)
 int key_move(int dir, int flag)
 {
 	int i, j;
-	
+
 	if (steps == MAX_STEP) return -1;
-	
+
 	i = board[char_x + dirs[dir][0]][char_y + dirs[dir][1]];
 	if ((i == SOKO_NONE) || (i == SOKO_CONT))
 	{
@@ -94,7 +94,7 @@ int key_move(int dir, int flag)
 	}
 	else /* Can not move on this direction */
 		return -1;
-	
+
 	/* Max steps reached */
 	if (steps == MAX_STEP)
 	{
@@ -118,9 +118,9 @@ int key_move(int dir, int flag)
 			save_his (BEST_MOVE);
 		}
 	}
-	
+
 	refresh_status ();
-	
+
 	return 0;
 }
 
@@ -133,20 +133,20 @@ void redo_move(void)
 void undo_move(void)
 {
 	int dir;
-	
+
 	if (steps == 0) return;
 	if (auto_move) return; /* replay mode */
 
-    if (game_state == GM_BOX_SEL) /* Box moves */
-    {
-        game_state = GM_NORMAL;
-        board[box_x][box_y] -= (SOKO_SEL - SOKO_BOX);
-        invalidate_xy(box_x, box_y);
+	if (game_state == GM_BOX_SEL) /* Box moves */
+	{
+		game_state = GM_NORMAL;
+		board[box_x][box_y] -= (SOKO_SEL - SOKO_BOX);
+		invalidate_xy(box_x, box_y);
 	}
-	
+
 	steps--;
 	dir = steps_his[steps] % 4;
-	
+
 	switch (steps_his[steps] / 4)
 	{
 		case BASE_NOR:
@@ -196,9 +196,9 @@ gboolean try_go_xy (tboard b, int x, int y, int cx, int cy, char *path)
 				locale_b[i][j] = 0;
 			else locale_b[i][j] = -1;
 		}
-	
+
 	locale_b[cx][cy] = 1;
-	
+
 	deep = 1;
 	while (1)
 	{
@@ -231,7 +231,7 @@ gboolean try_go_xy (tboard b, int x, int y, int cx, int cy, char *path)
 							l++;
 						}
 			}
-		
+
 		if (l == 0) return FALSE; /* No path found */
 		deep++;
 	}
@@ -254,7 +254,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 	int ix, iy;
 
 	int ii, ij;
-	
+
 	struct
 	{
 		int up;
@@ -263,7 +263,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 		int newcx, newcy;
 	}search_path[W_BOARD * H_BOARD];
 
-    for (i = 0; i < W_BOARD; i++)
+	for (i = 0; i < W_BOARD; i++)
 		for (j = 0; j < H_BOARD; j++)
 		{
 			if ((b[i][j] == SOKO_NONE) || (b[i][j] == SOKO_CONT )
@@ -282,7 +282,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 
 	m = 0; /* Search start */
 	n = 1; /* Search end */
-	
+
 	while (1)
 	{
 		l = 0;
@@ -293,7 +293,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 			iy = search_path[j].newbox_y;
 			c[box_x][box_y] -= SOKO_BOX;
 			c[ix][iy] += SOKO_BOX;
-			
+
 			for (i = 0; i < 4; i++)
 			{
 				if (   (a[ix - dirs[i][0]][iy - dirs[i][1]] != -1)
@@ -332,7 +332,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 							iy = search_path[index].newbox_y;
 							if ((ix == x) && (iy == y)) break;
 							ii = search_path[search_path[index].up].dir;
-							
+
 							c[box_x][box_y] -= SOKO_BOX;
 							c[ix][iy] += SOKO_BOX;
 							try_go_xy(c, ix - dirs[ii][0], iy - dirs[ii][1],
@@ -351,7 +351,7 @@ gboolean try_push_xy (tboard b, int x, int y, char *path)
 					index++;
 				}
 			}
-			
+
 		}
 		if (l == 0) return FALSE; /* No path found */
 		m = n;

@@ -37,7 +37,7 @@ struct level_info
 	int best_pushes;
 };
 
-enum { SOKO_NONE, SOKO_CONT, SOKO_WALL, SOKO_BOX, SOKO_BOX2, 
+enum { SOKO_NONE, SOKO_CONT, SOKO_WALL, SOKO_BOX, SOKO_BOX2,
 	SOKO_WORKER, SOKO_WORKER2, SOKO_SEL, SOKO_SEL2, SOKO_OUTER };
 
 /* Game mode */
