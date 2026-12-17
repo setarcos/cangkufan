@@ -264,10 +264,10 @@ static gboolean key_press_event (GtkWidget *widget, GdkEventKey *event)
 			undo_move ();
 			break;
 		case GDK_Page_Up:
-			next_level ();
+			prior_level ();
 			break;
 		case GDK_Page_Down:
-			prior_level ();
+			next_level ();
 			break;
 		default:
 			/* Not ours: let the default handler run so that menu
