@@ -99,7 +99,7 @@ static const struct {
 
 static GMenuModel *build_menubar_model(void)
 {
-	GMenu *menubar, *file, *file_quit, *moves, *help;
+	GMenu *menubar, *file, *file_quit, *moves;
 
 	menubar = g_menu_new();
 
@@ -123,11 +123,16 @@ static GMenuModel *build_menubar_model(void)
 	g_menu_append_submenu(menubar, "_Moves", G_MENU_MODEL(moves));
 	g_object_unref(moves);
 
-	help = g_menu_new();
+	return G_MENU_MODEL(menubar);
+}
+
+static GMenuModel *build_help_menu_model(void)
+{
+	GMenu *menubar = g_menu_new(), *help = g_menu_new();
+
 	g_menu_append(help, "_About", "win.about");
 	g_menu_append_submenu(menubar, "_Help", G_MENU_MODEL(help));
 	g_object_unref(help);
-
 	return G_MENU_MODEL(menubar);
 }
 
@@ -461,6 +466,7 @@ int main( int   argc,
 	GtkWidget *window;
 	GtkWidget *box1;
 	GtkWidget *menubar;
+	GtkWidget *menubar_box;
 	GtkEventController *keys;
 	GtkGesture *click;
 
@@ -489,9 +495,13 @@ int main( int   argc,
 
 	gtk_window_set_child (GTK_WINDOW (window), box1);
 
-	/* create the menu and put it into box */
+	/* create the menus and put them into box; Help is aligned to the right */
+	menubar_box = gtk_center_box_new ();
 	menubar = gtk_popover_menu_bar_new_from_model (build_menubar_model ());
-	gtk_box_append (GTK_BOX (box1), menubar);
+	gtk_center_box_set_start_widget (GTK_CENTER_BOX (menubar_box), menubar);
+	menubar = gtk_popover_menu_bar_new_from_model (build_help_menu_model ());
+	gtk_center_box_set_end_widget (GTK_CENTER_BOX (menubar_box), menubar);
+	gtk_box_append (GTK_BOX (box1), menubar_box);
 
 
 	draw_area = g_object_new (soko_board_get_type (), NULL);
