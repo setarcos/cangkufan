@@ -43,6 +43,102 @@ gboolean auto_play (gpointer data)
 }
 
 
+gboolean solving = FALSE;
+
+typedef struct
+{
+	tboard board_copy;
+	int level_no;
+	int steps;
+	char path[MAX_STEP];
+	gboolean found;
+} SolveJob;
+
+static char solve_path[MAX_STEP];
+
+static gboolean solve_done (gpointer data)
+{
+	SolveJob *job = (SolveJob *) data;
+	gboolean cancelled = solve_cancel;
+	gboolean same_state;
+
+	solve_cancel = FALSE;
+	solving = FALSE;
+	same_state = (job->level_no == level_no) && (job->steps == steps);
+
+	if (job->found && !cancelled && same_state && (game_state == GM_NORMAL))
+	{
+		memcpy (solve_path, job->path, sizeof (solve_path));
+		g_free (job);
+		refresh_status ();
+		replay (solve_path);
+		return G_SOURCE_REMOVE;
+	}
+
+	if (same_state)
+	{
+		if (cancelled)
+			show_message ("Solve cancelled");
+		else if (!job->found)
+			show_message ("Could not solve this level");
+		else
+			refresh_status ();
+	}
+	else
+		refresh_status ();
+	g_free (job);
+	return G_SOURCE_REMOVE;
+}
+
+static gpointer solve_thread (gpointer data)
+{
+	SolveJob *job = (SolveJob *) data;
+	int max_path = MAX_STEP - job->steps;
+
+	job->found = (max_path > 0) &&
+		solve_level (job->board_copy, job->path, max_path);
+	g_main_context_invoke (NULL, solve_done, job);
+	return NULL;
+}
+
+void auto_solve (void)
+{
+	SolveJob *job;
+	GThread *thread;
+
+	if (solving) return;
+	if (loaded_level != level_no)
+	{
+		show_message ("No level loaded");
+		return;
+	}
+	if (steps >= MAX_STEP)
+	{
+		show_message ("Too many steps");
+		return;
+	}
+
+	auto_move = FALSE; /* stop any playback in progress */
+	if (game_state == GM_BOX_SEL)
+	{
+		game_state = GM_NORMAL;
+		board[box_x][box_y] -= (SOKO_SEL - SOKO_BOX);
+		invalidate_xy (box_x, box_y);
+	}
+
+	job = g_new0 (SolveJob, 1);
+	memcpy (job->board_copy, board, sizeof (board));
+	job->level_no = level_no;
+	job->steps = steps;
+	job->found = FALSE;
+
+	solving = TRUE;
+	solve_cancel = FALSE;
+	show_message ("Solving...");
+	thread = g_thread_new ("solver", solve_thread, job);
+	g_thread_unref (thread);
+}
+
 void replay(char *moves)
 {
 	auto_move = TRUE;

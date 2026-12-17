@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -Wall
-OBJS = gfx.o levels.o moves.o
+OBJS = gfx.o levels.o moves.o solver.o
 
 all:	cangkufan
 
@@ -17,3 +17,4 @@ clean:
 gfx.o:		gfx.c sokoban.h
 moves.o: moves.c sokoban.h
 levels.o:	levels.c sokoban.h
+solver.o:	solver.c sokoban.h

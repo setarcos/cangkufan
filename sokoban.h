@@ -73,6 +73,9 @@ extern int level_result_size;
 
 extern int box_x, box_y;
 
+extern gboolean solving;
+extern volatile gboolean solve_cancel;
+
 void invalidate_xy (int, int);
 void refresh_status (void);
 void refresh_level_actions (void);
@@ -94,8 +97,12 @@ void prior_level (void);
 void replay_bp (void);
 void replay_bm (void);
 void cancel_replay (void);
+void auto_solve (void);
+
+void show_message (const char *msg);
 
 int key_move (int, int);
+gboolean solve_level (tboard b, char *path, int max_path);
 void undo_move (void);
 void redo_move (void);
 void replay(gchar *moves);

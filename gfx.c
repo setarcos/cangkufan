@@ -82,6 +82,7 @@ static const struct {
 	{ "replay-bp",     replay_bp },
 	{ "replay-bm",     replay_bm },
 	{ "cancel-replay", cancel_replay },
+	{ "auto-solve",    auto_solve },
 	{ "about",         about },
 };
 
@@ -95,6 +96,7 @@ static const struct {
 	{ GDK_KEY_q, "win.quit" },
 	{ GDK_KEY_u, "win.undo-move" },
 	{ GDK_KEY_e, "win.redo-move" },
+	{ GDK_KEY_s, "win.auto-solve" },
 };
 
 static GMenuModel *build_menubar_model(void)
@@ -120,6 +122,7 @@ static GMenuModel *build_menubar_model(void)
 	g_menu_append(moves, "Replay best push", "win.replay-bp");
 	g_menu_append(moves, "Replay best move", "win.replay-bm");
 	g_menu_append(moves, "Cancel replay", "win.cancel-replay");
+	g_menu_append(moves, "_Auto solve", "win.auto-solve");
 	g_menu_append_submenu(menubar, "_Moves", G_MENU_MODEL(moves));
 	g_object_unref(moves);
 
@@ -327,6 +330,9 @@ void goodbye (void)
 static gboolean key_pressed (GtkEventControllerKey *controller, guint keyval,
 	guint keycode, GdkModifierType state, gpointer data)
 {
+	if (solving)
+		return TRUE;
+
 	if (game_state == GM_BOX_SEL) /* a box have been selected */
 	{
 		game_state = GM_NORMAL;
@@ -374,6 +380,9 @@ static void button_press (GtkGestureClick *gesture, int n_press,
 
 	/* ignore double- and triple clicks */
 	if (n_press > 1)
+		return;
+
+	if (solving)
 		return;
 
 	if (auto_move)
@@ -439,6 +448,11 @@ static void button_press (GtkGestureClick *gesture, int n_press,
 	}
 }
 
+
+void show_message (const char *msg)
+{
+	gtk_label_set_label (GTK_LABEL (label_bar), msg);
+}
 
 void refresh_status (void)
 {

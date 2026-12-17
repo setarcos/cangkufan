@@ -45,6 +45,7 @@ Down:		Down arrow key
 Undo move:	BackSpace
 Next level:	PageDown
 Prev level: PageUp
+Auto solve: S
 
 Mouse control
 ----------
@@ -59,12 +60,12 @@ Current features
 * Can playback any solved level
 * Use mouse to move the avatar
 * Use mouse to push the box
+* Automatic solver to finish the current level (Moves -> Auto solve, or S)
 
 Future features
 ---------------
 * Cleaner code
 * Better art work
-* Automatic solver
 
 License
 ----------
