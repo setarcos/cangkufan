@@ -237,7 +237,7 @@ void goodbye (void)
 	gtk_main_quit ();
 }
 
-static void key_press_event (GtkWidget *widget, GdkEventKey *event)
+static gboolean key_press_event (GtkWidget *widget, GdkEventKey *event)
 {
     if (game_state == GM_BOX_SEL) /* a box have been selected */
     {
@@ -269,7 +269,13 @@ static void key_press_event (GtkWidget *widget, GdkEventKey *event)
 		case GDK_Page_Down:
 			prior_level ();
 			break;
+		default:
+			/* Not ours: let the default handler run so that menu
+			 * accelerators (R/N/P/Q/U/E) and mnemonics still work. */
+			return FALSE;
 	}
+
+	return TRUE;
 }
 
 /* player pressed mouse button */
