@@ -47,7 +47,7 @@ void replay(char *moves)
 {
 	auto_move = TRUE;
 	auto_steps = 0;
-	gtk_timeout_add ( ANIM_PLAY, auto_play, (gpointer) moves);
+	g_timeout_add ( ANIM_PLAY, auto_play, (gpointer) moves);
 }
 
 int key_move(int dir, int flag)

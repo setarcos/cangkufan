@@ -49,13 +49,11 @@ struct level_info level_result[MAX_LEVEL];
 
 int box_x, box_y;
 
-GdkGC *darea_gc;
 GtkWidget *draw_area;
 GtkWidget *label_bar;
-GdkPixmap* pixmaps[PIXMAP_COUNT];
+GdkTexture *textures[PIXMAP_COUNT];
 
-/* Backing pixmap for drawing area */
-static GdkPixmap *d_pixmap = NULL;
+static GMainLoop *main_loop;
 
 static char* pxm_name[PIXMAP_COUNT] = {DATADIR"/images/space32.xpm",
 	DATADIR"/images/pos32.xpm", DATADIR"/images/wall32.xpm",
@@ -63,77 +61,139 @@ static char* pxm_name[PIXMAP_COUNT] = {DATADIR"/images/space32.xpm",
 	DATADIR"/images/worker32.xpm", DATADIR"/images/worker_32.xpm",
 	DATADIR"/images/sel32.xpm", DATADIR"/images/sel_32.xpm"};
 
-static GtkItemFactoryEntry menu_items[] = {
-	{ "/_File",                  NULL, NULL,          0, "<Branch>" },
-	{ "/File/_Restart",          "R",  restart,       0, NULL },
-	{ "/File/_Next Level",       "N",  next_level,    0, NULL },
-	{ "/File/_Prior Level",      "P",  prior_level,   0, NULL },
-	{ "/File/sep",               NULL, NULL,          0, "<Separator>" },
-	{ "/File/_Quit",             "Q",  goodbye,       0, NULL },
-	{ "/_Moves",                 NULL, NULL,          0, "<Branch>" },
-	{ "/Moves/_Undo move",       "U",  undo_move,     0, NULL },
-	{ "/Moves/R_edo move",       "E",  redo_move,     0, NULL },
-	{ "/Moves/Replay best push", NULL, replay_bp,     0, NULL },
-	{ "/Moves/Replay best move", NULL, replay_bm,     0, NULL },
-	{ "/Moves/Cancel replay",    NULL, cancel_replay, 0, NULL },
-	{ "/_Help",                  NULL, NULL,          0, "<LastBranch>" },
-	{ "/Help/_About",            NULL, about,         0, NULL },
+/* menu actions and their handlers */
+static const struct {
+	const char *name;
+	void (*callback)(void);
+} menu_actions[] = {
+	{ "restart",       restart },
+	{ "next-level",    next_level },
+	{ "prior-level",   prior_level },
+	{ "quit",          goodbye },
+	{ "undo-move",     undo_move },
+	{ "redo-move",     redo_move },
+	{ "replay-bp",     replay_bp },
+	{ "replay-bm",     replay_bm },
+	{ "cancel-replay", cancel_replay },
+	{ "about",         about },
 };
 
-/* build the menubar */
-void get_main_menu(GtkWidget *window, GtkWidget **menubar)
+static const struct {
+	guint keyval;
+	const char *action;
+} shortcuts[] = {
+	{ GDK_KEY_r, "win.restart" },
+	{ GDK_KEY_n, "win.next-level" },
+	{ GDK_KEY_p, "win.prior-level" },
+	{ GDK_KEY_q, "win.quit" },
+	{ GDK_KEY_u, "win.undo-move" },
+	{ GDK_KEY_e, "win.redo-move" },
+};
+
+static GMenuModel *build_menubar_model(void)
 {
-	GtkItemFactory *item_factory;
-	GtkAccelGroup *accel_group;
-	gint nmenu_items = sizeof(menu_items) / sizeof(menu_items[0]);
+	GMenu *menubar, *file, *file_quit, *moves, *help;
 
-	accel_group = gtk_accel_group_new();
-	item_factory = gtk_item_factory_new(GTK_TYPE_MENU_BAR, "<main>", accel_group);
-	gtk_item_factory_create_items(item_factory, nmenu_items, menu_items, NULL);
+	menubar = g_menu_new();
 
-	/* attach the new accelerator group to the window. */
-	gtk_window_add_accel_group(GTK_WINDOW(window), accel_group);
+	file = g_menu_new();
+	g_menu_append(file, "_Restart", "win.restart");
+	g_menu_append(file, "_Next Level", "win.next-level");
+	g_menu_append(file, "_Prior Level", "win.prior-level");
+	file_quit = g_menu_new();
+	g_menu_append(file_quit, "_Quit", "win.quit");
+	g_menu_append_section(file, NULL, G_MENU_MODEL(file_quit));
+	g_object_unref(file_quit);
+	g_menu_append_submenu(menubar, "_File", G_MENU_MODEL(file));
+	g_object_unref(file);
 
-	if (menubar)
-		/* finally, return the actual menu bar created by the item factory. */
-		*menubar = gtk_item_factory_get_widget(item_factory, "<main>");
+	moves = g_menu_new();
+	g_menu_append(moves, "_Undo move", "win.undo-move");
+	g_menu_append(moves, "R_edo move", "win.redo-move");
+	g_menu_append(moves, "Replay best push", "win.replay-bp");
+	g_menu_append(moves, "Replay best move", "win.replay-bm");
+	g_menu_append(moves, "Cancel replay", "win.cancel-replay");
+	g_menu_append_submenu(menubar, "_Moves", G_MENU_MODEL(moves));
+	g_object_unref(moves);
+
+	help = g_menu_new();
+	g_menu_append(help, "_About", "win.about");
+	g_menu_append_submenu(menubar, "_Help", G_MENU_MODEL(help));
+	g_object_unref(help);
+
+	return G_MENU_MODEL(menubar);
+}
+
+static void action_activated(GSimpleAction *action, GVariant *parameter, gpointer callback)
+{
+	((void (*)(void)) callback)();
+}
+
+static GActionGroup *build_actions(void)
+{
+	GSimpleActionGroup *group;
+	guint i;
+
+	group = g_simple_action_group_new();
+	for (i = 0; i < G_N_ELEMENTS(menu_actions); i++)
+	{
+		GSimpleAction *action = g_simple_action_new(menu_actions[i].name, NULL);
+		g_signal_connect(action, "activate", G_CALLBACK(action_activated),
+			(gpointer) menu_actions[i].callback);
+		g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
+		g_object_unref(action);
+	}
+	return G_ACTION_GROUP(group);
+}
+
+static GtkEventController *build_shortcuts(void)
+{
+	GtkEventController *controller;
+	guint i;
+
+	controller = gtk_shortcut_controller_new();
+	gtk_shortcut_controller_set_scope(GTK_SHORTCUT_CONTROLLER(controller),
+		GTK_SHORTCUT_SCOPE_GLOBAL);
+	for (i = 0; i < G_N_ELEMENTS(shortcuts); i++)
+	{
+		GtkShortcut *shortcut = gtk_shortcut_new(
+			gtk_keyval_trigger_new(shortcuts[i].keyval, 0),
+			gtk_named_action_new(shortcuts[i].action));
+		gtk_shortcut_controller_add_shortcut(GTK_SHORTCUT_CONTROLLER(controller), shortcut);
+	}
+	return controller;
+}
+
+static void hide_window(GtkWindow *window, gpointer data)
+{
+	gtk_widget_set_visible(GTK_WIDGET(window), FALSE);
 }
 
 void about(void)
 {
 	static GtkWidget *window = NULL;
-	GtkWidget *label;
-	GtkWidget *bbox;
 	GtkWidget *vbox;
-	GtkWidget *frame;
+	GtkWidget *label;
 	GtkWidget *button;
 
 	if (!window)
 	{
-		/* create a new dialog */
-		window = gtk_dialog_new();
+		/* create a new window */
+		window = gtk_window_new();
 		gtk_window_set_title(GTK_WINDOW(window), "About");
-		gtk_container_set_border_width(GTK_CONTAINER(window), 5);
+		gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
+		g_signal_connect(window, "close-request", G_CALLBACK(hide_window), NULL);
 
-		/* insert a frame in the vbox part of the dialog */
-		frame = gtk_frame_new(NULL);
-		gtk_container_set_border_width(GTK_CONTAINER(frame), 10);
-		gtk_container_add(GTK_CONTAINER(GTK_DIALOG(window)->vbox), frame);
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		gtk_widget_set_margin_top(vbox, 15);
+		gtk_widget_set_margin_bottom(vbox, 15);
+		gtk_widget_set_margin_start(vbox, 15);
+		gtk_widget_set_margin_end(vbox, 15);
+		gtk_window_set_child(GTK_WINDOW(window), vbox);
 
-		/* put a vbox inside this frame */
-		vbox = gtk_vbox_new(FALSE, 0);
-		gtk_container_set_border_width(GTK_CONTAINER(vbox), 2);
-		gtk_container_add(GTK_CONTAINER(frame), vbox);
-
-		/* put another frame inside this vbox */
-		frame = gtk_frame_new(NULL);
-		gtk_frame_set_shadow_type(GTK_FRAME(frame), GTK_SHADOW_ETCHED_OUT);
-		gtk_box_pack_start(GTK_BOX(vbox), frame, FALSE, FALSE, 0);
-
-		/* put a label inside this frame */
 		label = gtk_label_new("Cangkufan");
-		gtk_widget_set_usize(label, 300, 30);
-		gtk_container_add(GTK_CONTAINER(frame), label);
+		gtk_widget_set_size_request(label, 300, 30);
+		gtk_box_append(GTK_BOX(vbox), label);
 
 		label = gtk_label_new(
 "            Cangkufan (Sokoban) for Gtk+\n\n\
@@ -143,101 +203,105 @@ Contributors:\n\
    Sliper Gu\n\n\
             Homepage: http://github.com/setarcos/cangkufan");
 
-		gtk_box_pack_start(GTK_BOX(vbox), label, FALSE, FALSE, 10);
+		gtk_box_append(GTK_BOX(vbox), label);
 
-		/* create a new buttonbox and put it in the action_area of the dialog */
-		bbox = gtk_hbutton_box_new();
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-		gtk_container_add(GTK_CONTAINER(GTK_DIALOG(window)->action_area), bbox);
-
-
-		/* create a button with the label "OK" and put it into bbox */
+		/* create a button with the label "OK" */
 		button = gtk_button_new_with_label("OK");
-		gtk_container_add(GTK_CONTAINER(bbox), button);
+		gtk_widget_set_halign(button, GTK_ALIGN_CENTER);
+		g_signal_connect_swapped(button, "clicked", G_CALLBACK(hide_window), window);
+		gtk_box_append(GTK_BOX(vbox), button);
 
 		/* make it the default button (ENTER will activate it) */
-		GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-		gtk_widget_grab_default(button);
-
-		/* handle the deletion of the dialog */
-		g_signal_connect_object (G_OBJECT(button), "clicked", G_CALLBACK(gtk_widget_hide), G_OBJECT(window), G_CONNECT_SWAPPED);
-		g_signal_connect (G_OBJECT(window), "delete_event", G_CALLBACK(gtk_widget_hide), G_OBJECT(window));
-
-		gtk_widget_show_all (window);
+		gtk_window_set_default_widget(GTK_WINDOW(window), button);
 	}
-	else
-	{
-		if (!GTK_WIDGET_MAPPED(window))
-			gtk_widget_show(window);
-		else
-			gdk_window_raise(window->window);
-	}
+
+	gtk_window_present(GTK_WINDOW(window));
 }
 
-/* Redraw the screen from the backing pixmap */
-static gboolean
-expose_event( GtkWidget *widget, GdkEventExpose *event )
-{
-	gdk_draw_drawable(widget->window,
-		  widget->style->fg_gc[GTK_WIDGET_STATE (widget)],
-		  d_pixmap,
-		  event->area.x, event->area.y,
-		  event->area.x, event->area.y,
-		  event->area.width, event->area.height);
+/* The board widget: draws the whole board from the tile textures. */
+typedef struct _SokoBoard SokoBoard;
+typedef struct _SokoBoardClass SokoBoardClass;
 
-	return FALSE;
+struct _SokoBoard { GtkWidget parent_instance; };
+struct _SokoBoardClass { GtkWidgetClass parent_class; };
+
+G_DEFINE_TYPE(SokoBoard, soko_board, GTK_TYPE_WIDGET)
+
+static void soko_board_measure(GtkWidget *widget, GtkOrientation orientation,
+	int for_size, int *minimum, int *natural, int *minimum_baseline,
+	int *natural_baseline)
+{
+	*minimum = *natural = (orientation == GTK_ORIENTATION_HORIZONTAL ?
+		W_BOARD : H_BOARD) * TILE_SIZE;
+}
+
+static void soko_board_snapshot(GtkWidget *widget, GtkSnapshot *snapshot)
+{
+	int i, j;
+
+	for (i = 0; i < W_BOARD; i++)
+		for (j = 0; j < H_BOARD; j++)
+		{
+			GdkTexture *texture = textures[board[i][j] % PIXMAP_COUNT];
+			graphene_rect_t rect = GRAPHENE_RECT_INIT(
+				i * TILE_SIZE, j * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+			if (texture)
+				gtk_snapshot_append_texture(snapshot, texture, &rect);
+		}
+}
+
+static void soko_board_class_init(SokoBoardClass *klass)
+{
+	GtkWidgetClass *widget_class = GTK_WIDGET_CLASS(klass);
+
+	widget_class->measure = soko_board_measure;
+	widget_class->snapshot = soko_board_snapshot;
+}
+
+static void soko_board_init(SokoBoard *self)
+{
 }
 
 static void init_gfx (void)
 {
 	int i;
 
-	/* Create the backup pixmap for darea */
-	d_pixmap = gdk_pixmap_new(draw_area->window,
-		draw_area->allocation.width,
-		draw_area->allocation.height,
-		-1);
-
-	darea_gc = gdk_gc_new (d_pixmap);
-
 	for (i = 0; i < PIXMAP_COUNT; i++)
-		pixmaps[i] = gdk_pixmap_create_from_xpm (draw_area->window, NULL, NULL, pxm_name[i]);
+	{
+		GError *error = NULL;
+		textures[i] = gdk_texture_new_from_filename(pxm_name[i], &error);
+		if (!textures[i])
+		{
+			g_warning("Cannot load %s: %s", pxm_name[i], error->message);
+			g_clear_error(&error);
+		}
+	}
 }
 
 void invalidate_xy(int x, int y)
 {
-	gdk_draw_drawable (d_pixmap,
-			darea_gc,
-			pixmaps[board[x][y] % PIXMAP_COUNT],
-			0, 0, x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-
-	gtk_widget_queue_draw_area(draw_area,
-			x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+	gtk_widget_queue_draw(draw_area);
 }
 
 void repaint_all (void)
 {
-	int i, j;
-
-	for (i = 0; i < W_BOARD; i++)
-		for (j = 0; j < H_BOARD; j++)
-			invalidate_xy(i, j);
+	gtk_widget_queue_draw(draw_area);
 }
 
-static gboolean delete_event( GtkWidget *widget,
-							  GdkEvent  *event,
+static gboolean delete_event( GtkWindow *window,
 							  gpointer   data )
 {
-	gtk_main_quit ();
+	g_main_loop_quit (main_loop);
 	return FALSE;
 }
 
 void goodbye (void)
 {
-	gtk_main_quit ();
+	g_main_loop_quit (main_loop);
 }
 
-static gboolean key_press_event (GtkWidget *widget, GdkEventKey *event)
+static gboolean key_pressed (GtkEventControllerKey *controller, guint keyval,
+	guint keycode, GdkModifierType state, gpointer data)
 {
 	if (game_state == GM_BOX_SEL) /* a box have been selected */
 	{
@@ -246,32 +310,31 @@ static gboolean key_press_event (GtkWidget *widget, GdkEventKey *event)
 		invalidate_xy(box_x, box_y);
 	}
 
-	switch(event->keyval)
+	switch(keyval)
 	{
-		case GDK_Left:
+		case GDK_KEY_Left:
 			key_move (0, DRAW_NORMAL);  /* move left */
 			break;
-		case GDK_Right:
+		case GDK_KEY_Right:
 			key_move (1, DRAW_NORMAL);  /* move right */
 			break;
-		case GDK_Up:
+		case GDK_KEY_Up:
 			key_move (2, DRAW_NORMAL);  /* move up */
 			break;
-		case GDK_Down:
+		case GDK_KEY_Down:
 			key_move (3, DRAW_NORMAL);  /* move down */
 			break;
-		case GDK_BackSpace:
+		case GDK_KEY_BackSpace:
 			undo_move ();
 			break;
-		case GDK_Page_Up:
+		case GDK_KEY_Page_Up:
 			prior_level ();
 			break;
-		case GDK_Page_Down:
+		case GDK_KEY_Page_Down:
 			next_level ();
 			break;
 		default:
-			/* Not ours: let the default handler run so that menu
-			 * accelerators (R/N/P/Q/U/E) and mnemonics still work. */
+			/* Not ours */
 			return FALSE;
 	}
 
@@ -279,30 +342,26 @@ static gboolean key_press_event (GtkWidget *widget, GdkEventKey *event)
 }
 
 /* player pressed mouse button */
-gint button_press_event(GtkWidget* widget, GdkEventButton* event)
+static void button_press (GtkGestureClick *gesture, int n_press,
+	double px, double py, gpointer data)
 {
-	int x,y;
+	int x, y;
 	static char path[MAX_STEP];
 
 	/* ignore double- and triple clicks */
-	if ((event->type == GDK_2BUTTON_PRESS) ||
-		 (event->type == GDK_3BUTTON_PRESS) )
-		return TRUE;
-
-	/* ignore everything but left button */
-	if (event->button != 1)
-	   return TRUE;
+	if (n_press > 1)
+		return;
 
 	if (auto_move)
 	{
 		auto_move = FALSE;
-		return TRUE;
+		return;
 	}
 
-	x = (int)event->x / TILE_SIZE;
-	y = (int)event->y / TILE_SIZE;
+	x = (int)px / TILE_SIZE;
+	y = (int)py / TILE_SIZE;
 
-	if ((x > W_BOARD) || (y > H_BOARD)) return FALSE;
+	if ((x >= W_BOARD) || (y >= H_BOARD)) return;
 
 	if ((board[x][y] == SOKO_NONE) || (board[x][y] == SOKO_CONT)
 		|| (board[x][y] == SOKO_WORKER) || (board[x][y] == SOKO_WORKER2))
@@ -337,7 +396,7 @@ gint button_press_event(GtkWidget* widget, GdkEventButton* event)
 			box_y = y;
 			board[x][y] += (SOKO_SEL - SOKO_BOX);
 			invalidate_xy(x, y);
-			return TRUE;
+			return;
 		}
 		if (game_state == GM_BOX_SEL)
 		{
@@ -354,7 +413,6 @@ gint button_press_event(GtkWidget* widget, GdkEventButton* event)
 			}
 		}
 	}
-	return TRUE;
 }
 
 
@@ -378,56 +436,64 @@ int main( int   argc,
 	GtkWidget *window;
 	GtkWidget *box1;
 	GtkWidget *menubar;
+	GtkEventController *keys;
+	GtkGesture *click;
 
-	gtk_init (&argc, &argv);
+	gtk_init ();
 
-	window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+	window = gtk_window_new ();
 
 	gtk_window_set_title (GTK_WINDOW (window), "推箱子");
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 
-	g_signal_connect (G_OBJECT (window), "delete_event",
+	g_signal_connect (G_OBJECT (window), "close-request",
 			  G_CALLBACK (delete_event), NULL);
-	g_signal_connect (G_OBJECT(window), "key_press_event",
-		G_CALLBACK (key_press_event), NULL);
+	gtk_widget_insert_action_group (window, "win", build_actions());
+	gtk_widget_add_controller (window, build_shortcuts());
 
-	gtk_container_set_border_width (GTK_CONTAINER (window), 1);
+	keys = gtk_event_controller_key_new ();
+	g_signal_connect (keys, "key-pressed", G_CALLBACK (key_pressed), NULL);
+	gtk_widget_add_controller (window, keys);
 
-	box1 = gtk_vbox_new (FALSE, 0);
+	gtk_widget_set_margin_start (window, 1);
+	gtk_widget_set_margin_end (window, 1);
+	gtk_widget_set_margin_top (window, 1);
+	gtk_widget_set_margin_bottom (window, 1);
 
-	gtk_container_add (GTK_CONTAINER (window), box1);
+	box1 = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+
+	gtk_window_set_child (GTK_WINDOW (window), box1);
 
 	/* create the menu and put it into box */
-	get_main_menu(window, &menubar);
-	gtk_box_pack_start(GTK_BOX(box1), menubar, FALSE, TRUE, 0);
+	menubar = gtk_popover_menu_bar_new_from_model (build_menubar_model ());
+	gtk_box_append (GTK_BOX (box1), menubar);
 
 
-	draw_area = gtk_drawing_area_new ();
-	gtk_widget_set_size_request (draw_area, W_BOARD * TILE_SIZE, H_BOARD * TILE_SIZE);
-	g_signal_connect (G_OBJECT(draw_area), "expose_event",
-		G_CALLBACK(expose_event), NULL);
-	g_signal_connect (G_OBJECT(draw_area), "button_press_event",
-		G_CALLBACK(button_press_event), NULL);
-	gtk_widget_set_events (draw_area, GDK_EXPOSURE_MASK | GDK_BUTTON_PRESS_MASK);
-	gtk_box_pack_start (GTK_BOX(box1), draw_area, TRUE, TRUE, 0);
+	draw_area = g_object_new (soko_board_get_type (), NULL);
+	gtk_widget_set_focusable (draw_area, TRUE);
+	click = gtk_gesture_click_new ();
+	gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), GDK_BUTTON_PRIMARY);
+	g_signal_connect (click, "pressed", G_CALLBACK (button_press), NULL);
+	gtk_widget_add_controller (draw_area, GTK_EVENT_CONTROLLER (click));
+	gtk_box_append (GTK_BOX (box1), draw_area);
 
 
 	/* Status to display numbers of pushs and steps */
 	label_bar = gtk_label_new ("Level: 1, Steps: 0, Pushes: 0");
-	gtk_box_pack_start (GTK_BOX (box1), label_bar, TRUE, TRUE, 0);
-
-	gtk_widget_show (label_bar);
-	gtk_widget_show (draw_area);
-	gtk_widget_show (menubar);
-	gtk_widget_show (box1);
-	gtk_widget_show (window);
+	gtk_box_append (GTK_BOX (box1), label_bar);
 
 	/* Rest in gtk_main and wait for the fun to begin! */
+
+	main_loop = g_main_loop_new (NULL, FALSE);
 
 	init_gfx ();
 	load_steps ();
 
-	gtk_main ();
+	gtk_window_present (GTK_WINDOW (window));
+	gtk_widget_grab_focus (draw_area);
+
+	g_main_loop_run (main_loop);
+	g_main_loop_unref (main_loop);
 
 	save_steps ();
 	return 0;
