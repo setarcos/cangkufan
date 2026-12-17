@@ -49,28 +49,28 @@ enum { DRAW_NORMAL, NO_DRAW, NO_ENDING};
 typedef char tboard[W_BOARD][H_BOARD];
 
 
-/* Global variables */
+/* Global variables (defined in gfx.c) */
 
 /* Board layout */
-tboard board;
+extern tboard board;
 
 /* Character position */
-int char_x, char_y;
+extern int char_x, char_y;
 
-int steps, pushes, boxes_left;
+extern int steps, pushes, boxes_left;
 
-int level_no;
+extern int level_no;
 
-gboolean auto_move; /* Unset this to cancel playback or mouse_move. */
-int auto_steps;
+extern gboolean auto_move; /* Unset this to cancel playback or mouse_move. */
+extern int auto_steps;
 
-int game_state;
+extern int game_state;
 
-char steps_his[MAX_STEP];
+extern char steps_his[MAX_STEP];
 
-struct level_info level_result[MAX_LEVEL];
+extern struct level_info level_result[MAX_LEVEL];
 
-int box_x, box_y;
+extern int box_x, box_y;
 
 void invalidate_xy (int, int);
 void refresh_status (void);

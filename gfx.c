@@ -26,6 +26,29 @@
 
 #include "sokoban.h"
 
+/* Global variables */
+
+/* Board layout */
+tboard board;
+
+/* Character position */
+int char_x, char_y;
+
+int steps, pushes, boxes_left;
+
+int level_no;
+
+gboolean auto_move; /* Unset this to cancel playback or mouse_move. */
+int auto_steps;
+
+int game_state;
+
+char steps_his[MAX_STEP];
+
+struct level_info level_result[MAX_LEVEL];
+
+int box_x, box_y;
+
 GdkGC *darea_gc; 
 GtkWidget *draw_area;
 GtkWidget *label_bar;
@@ -354,7 +377,7 @@ int main( int   argc,
 	
     window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
 
-    gtk_window_set_title (GTK_WINDOW (window), g_locale_to_utf8("�ֿⷬ", -1, NULL, NULL, NULL));
+    gtk_window_set_title (GTK_WINDOW (window), g_locale_to_utf8("�ֿⷬ", -1, NULL, NULL, NULL));
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 
     g_signal_connect (G_OBJECT (window), "delete_event",
