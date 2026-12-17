@@ -45,7 +45,8 @@ int game_state;
 
 char steps_his[MAX_STEP];
 
-struct level_info level_result[MAX_LEVEL];
+struct level_info *level_result;
+int level_result_size;
 
 int box_x, box_y;
 

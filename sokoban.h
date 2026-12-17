@@ -5,14 +5,12 @@
 #include <gtk/gtk.h>
 
 #define TILE_SIZE 32
-#define W_BOARD	20
-#define H_BOARD	16
+#define W_BOARD	30
+#define H_BOARD	17
 #define DATADIR "."
 
 #define PIXMAP_COUNT 9
 #define MAX_STEP 4096
-
-#define MAX_LEVEL 50
 
 #define BASE_NOR 25
 #define BASE_PUSH 26
@@ -35,6 +33,7 @@ struct level_info
 	gboolean solved;
 	int best_steps;
 	int best_pushes;
+	guint32 hash;   /* level file content hash the record belongs to */
 };
 
 enum { SOKO_NONE, SOKO_CONT, SOKO_WALL, SOKO_BOX, SOKO_BOX2,
@@ -69,7 +68,8 @@ extern int game_state;
 
 extern char steps_his[MAX_STEP];
 
-extern struct level_info level_result[MAX_LEVEL];
+extern struct level_info *level_result;
+extern int level_result_size;
 
 extern int box_x, box_y;
 
@@ -82,6 +82,7 @@ void about (void);
 
 int is_wall (int x, int y);
 gboolean level_exists (int number);
+int level_max_number (void);
 int load_level (char* levelname);
 int level_change (int number);
 void save_steps (void);

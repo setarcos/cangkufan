@@ -10,7 +10,7 @@ Current version of Cangkufan is 0.2.
 
 Requirements
 ------------
-GTK+-2.0 or newer.
+GTK 4.
 
 Installation
 ------------
@@ -18,9 +18,15 @@ Just 'make' then './cangkufan' to run.
 
 Levels
 ------------
-No levels are bundled with Cangkufan. Put your own level files in
-the levels/ directory, named 1.xsb to 50.xsb. The file format is
-described in levels/xsb.format and shown in the example below:
+Cangkufan ships with the Microban set by David W. Skinner: 155 levels
+in levels/1.xsb to levels/155.xsb (see levels/README.md for credits and
+permission).
+
+You can add your own levels in the levels/ directory, named N.xsb.
+There is no fixed limit or required numbering: the available levels
+are detected from the files present, so use the same numbering scheme
+as the bundled set to extend it. The file format is described in
+levels/xsb.format and shown in the example below:
 
 	#######
 	#     #
@@ -49,7 +55,7 @@ Current features
 * Automatically save(load) current game to(from) $HOME/.sokoban/
 * Unlimited undo
 * Move history can also be saved to $HOME/.sokoban/default
-* A high score list for best move and best push are saved in $HOME/.sokoban/high_scroe
+* A high score list for best move and best push are saved in $HOME/.sokoban/high_score
 * Can playback any solved level
 * Use mouse to move the avatar
 * Use mouse to push the box
