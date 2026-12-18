@@ -112,6 +112,11 @@ void auto_solve (void)
 		show_message ("No level loaded");
 		return;
 	}
+	if (boxes_left == 0)
+	{
+		show_message ("This level is already solved");
+		return;
+	}
 	if (steps >= MAX_STEP)
 	{
 		show_message ("Too many steps");
