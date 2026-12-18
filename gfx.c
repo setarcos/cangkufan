@@ -358,10 +358,12 @@ static gboolean key_pressed (GtkEventControllerKey *controller, guint keyval,
 			undo_move ();
 			break;
 		case GDK_KEY_Page_Up:
-			prior_level ();
+			if (level_exists(level_no - 1))
+				prior_level ();
 			break;
 		case GDK_KEY_Page_Down:
-			next_level ();
+			if (level_exists(level_no + 1))
+				next_level ();
 			break;
 		default:
 			/* Not ours */
