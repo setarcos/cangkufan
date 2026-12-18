@@ -6,7 +6,7 @@ Hiroyuki Imabayashi.
 Cangkufan is the Chinese name for Sokoban.
 
 Cangkufan was written by and is maintained by Pluto Yang yangyj.ee@gmail.com.
-Current version of Cangkufan is 0.2.
+Current version of Cangkufan is 1.0.
 
 Requirements
 ------------
