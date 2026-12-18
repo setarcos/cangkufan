@@ -76,6 +76,7 @@ static const struct {
 	{ "restart",       restart },
 	{ "next-level",    next_level },
 	{ "prior-level",   prior_level },
+	{ "goto-level",    goto_level },
 	{ "quit",          goodbye },
 	{ "undo-move",     undo_move },
 	{ "redo-move",     redo_move },
@@ -109,6 +110,7 @@ static GMenuModel *build_menubar_model(void)
 	g_menu_append(file, "_Restart", "win.restart");
 	g_menu_append(file, "_Next Level", "win.next-level");
 	g_menu_append(file, "_Prior Level", "win.prior-level");
+	g_menu_append(file, "_Go to Level...", "win.goto-level");
 	file_quit = g_menu_new();
 	g_menu_append(file_quit, "_Quit", "win.quit");
 	g_menu_append_section(file, NULL, G_MENU_MODEL(file_quit));
@@ -243,6 +245,60 @@ Contributors:\n\
 	}
 
 	gtk_window_present(GTK_WINDOW(window));
+}
+
+static GtkWidget *goto_window, *goto_entry;
+
+static void goto_level_ok(GtkWidget *widget, gpointer data)
+{
+	const char *text = gtk_editable_get_text(GTK_EDITABLE(goto_entry));
+	char *end;
+	long number = strtol(text, &end, 10);
+
+	if ((text != end) && (*end == '\0') && level_exists((int) number))
+	{
+		hide_window(GTK_WINDOW(goto_window), NULL);
+		level_change((int) number);
+	}
+	else
+		show_message("No such level");
+}
+
+void goto_level(void)
+{
+	GtkWidget *vbox, *label, *button;
+
+	if (!goto_window)
+	{
+		goto_window = gtk_window_new();
+		gtk_window_set_title(GTK_WINDOW(goto_window), "Go to Level");
+		gtk_window_set_resizable(GTK_WINDOW(goto_window), FALSE);
+		g_signal_connect(goto_window, "close-request", G_CALLBACK(hide_window), NULL);
+
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		gtk_widget_set_margin_top(vbox, 15);
+		gtk_widget_set_margin_bottom(vbox, 15);
+		gtk_widget_set_margin_start(vbox, 15);
+		gtk_widget_set_margin_end(vbox, 15);
+		gtk_window_set_child(GTK_WINDOW(goto_window), vbox);
+
+		label = gtk_label_new("Level number:");
+		gtk_box_append(GTK_BOX(vbox), label);
+
+		goto_entry = gtk_entry_new();
+		g_signal_connect(goto_entry, "activate", G_CALLBACK(goto_level_ok), NULL);
+		gtk_box_append(GTK_BOX(vbox), goto_entry);
+
+		button = gtk_button_new_with_label("OK");
+		gtk_widget_set_halign(button, GTK_ALIGN_CENTER);
+		g_signal_connect(button, "clicked", G_CALLBACK(goto_level_ok), NULL);
+		gtk_box_append(GTK_BOX(vbox), button);
+		gtk_window_set_default_widget(GTK_WINDOW(goto_window), button);
+	}
+
+	gtk_editable_set_text(GTK_EDITABLE(goto_entry), "");
+	gtk_window_present(GTK_WINDOW(goto_window));
+	gtk_widget_grab_focus(goto_entry);
 }
 
 /* The board widget: draws the whole board from the tile textures. */

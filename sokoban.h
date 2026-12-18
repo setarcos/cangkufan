@@ -82,6 +82,7 @@ void refresh_level_actions (void);
 void repaint_all (void);
 void goodbye (void);
 void about (void);
+void goto_level (void);
 
 int is_wall (int x, int y);
 gboolean level_exists (int number);
