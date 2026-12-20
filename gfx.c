@@ -124,7 +124,6 @@ static GMenuModel *build_menubar_model(void)
 	g_menu_append(moves, "Replay best push", "win.replay-bp");
 	g_menu_append(moves, "Replay best move", "win.replay-bm");
 	g_menu_append(moves, "Cancel replay", "win.cancel-replay");
-	g_menu_append(moves, "_Auto solve", "win.auto-solve");
 	g_menu_append_submenu(menubar, "_Moves", G_MENU_MODEL(moves));
 	g_object_unref(moves);
 
@@ -135,6 +134,7 @@ static GMenuModel *build_help_menu_model(void)
 {
 	GMenu *menubar = g_menu_new(), *help = g_menu_new();
 
+	g_menu_append(help, "_Auto solve", "win.auto-solve");
 	g_menu_append(help, "_About", "win.about");
 	g_menu_append_submenu(menubar, "_Help", G_MENU_MODEL(help));
 	g_object_unref(help);
